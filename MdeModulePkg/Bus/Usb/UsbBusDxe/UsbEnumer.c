@@ -962,11 +962,14 @@ UsbEnumeratePort (
   if (USB_BIT_IS_SET (PortState.PortChangeStatus, USB_PORT_STAT_C_ENABLE)) {
     //
     // Case3:
-    //   1.1 roothub port reg doesn't reflect over-current state, while its counterpart
-    //   on 2.0 roothub does. When over-current has influence on 1.1 device, the port
-    //   would be disabled, so it's also necessary to detach and enumerate again.
+    //   Port enable state changed. Detach and enumerate again.
     //
-    DEBUG ((DEBUG_ERROR, "UsbEnumeratePort: 1.1 device Recovery Over Current (port %d)\n", Port));
+    DEBUG ((
+      DEBUG_INFO,
+      "UsbEnumeratePort: port enable changed; "
+      "detach and enumerate again (port %d)\n",
+      Port
+      ));
   }
 
   if (USB_BIT_IS_SET (PortState.PortChangeStatus, USB_PORT_STAT_C_CONNECTION)) {
