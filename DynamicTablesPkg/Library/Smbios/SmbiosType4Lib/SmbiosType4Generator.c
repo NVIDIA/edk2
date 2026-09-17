@@ -339,6 +339,7 @@ SMBIOS_TABLE_GENERATOR  SmbiosType4Generator = {
                                 is already registered.
 **/
 EFI_STATUS
+EFIAPI
 SmbiosType4LibConstructor (
   IN  EFI_HANDLE        ImageHandle,
   IN  EFI_SYSTEM_TABLE  *SystemTable
@@ -367,6 +368,7 @@ SmbiosType4LibConstructor (
   @retval EFI_NOT_FOUND         The Generator is not registered.
 **/
 EFI_STATUS
+EFIAPI
 SmbiosType4LibDestructor (
   IN  EFI_HANDLE        ImageHandle,
   IN  EFI_SYSTEM_TABLE  *SystemTable
