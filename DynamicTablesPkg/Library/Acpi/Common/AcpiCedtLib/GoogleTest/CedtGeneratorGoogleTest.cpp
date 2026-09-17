@@ -21,7 +21,6 @@ extern "C" {
   #include <ConfigurationManagerHelper.h>
   #include <StandardNameSpaceObjects.h>
   #include <IndustryStandard/Cxl.h>
-  #include <IndustryStandard/Acpi64.h>
   #include "GoogleTest/Protocol/MockConfigurationManagerProtocol.h"
 
   EFI_STATUS
@@ -96,21 +95,18 @@ protected:
 
   void
   ValidateChbs (
-    EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE  *Expected,
-    EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE  *Actual
+    CXL_HOST_BRIDGE_STRUCTURE  *Expected,
+    CXL_HOST_BRIDGE_STRUCTURE  *Actual
     )
   {
     // Fields that should never change.
+    EXPECT_EQ (Actual->Header.Type, (UINT8)CEDT_TYPE_CHBS);
+    EXPECT_EQ (Actual->Header.Reserved, 0U);
     EXPECT_EQ (
-      Actual->Type,
-      EFI_ACPI_6_4_CEDT_STRUCTURE_TYPE_CXL_HOST_BRIDGE_STRUCTURE
+      Actual->Header.Length,
+      sizeof (CXL_HOST_BRIDGE_STRUCTURE)
       );
-    EXPECT_EQ (Actual->Reserved0, 0U);
-    EXPECT_EQ (
-      Actual->RecordLength,
-      sizeof (EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE)
-      );
-    EXPECT_EQ (Actual->Reserved1, 0U);
+    EXPECT_EQ (Actual->Reserved, 0U);
 
     // Fields that can change.
     EXPECT_EQ (Actual->Uid, Expected->Uid);
@@ -121,37 +117,34 @@ protected:
 
   void
   ValidateCfmws (
-    CONST EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Expected,
-    EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE        *Actual,
-    UINT32                                                     *ExpectedInterleaveTargets,
-    UINT32                                                     ExpectedInterleaveTargetCount
+    CONST CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Expected,
+    CXL_FIXED_MEMORY_WINDOW_STRUCTURE        *Actual,
+    UINT32                                   *ExpectedInterleaveTargets,
+    UINT32                                   ExpectedInterleaveTargetCount
     )
   {
-    EXPECT_EQ (
-      Actual->Type,
-      EFI_ACPI_6_4_CEDT_STRUCTURE_TYPE_CXL_FIXED_MEMORY_WINDOW_STRUCTURE
-      );
-    EXPECT_EQ (Actual->Reserved0, 0U);
+    EXPECT_EQ (Actual->Header.Type, (UINT8)CEDT_TYPE_CFMWS);
+    EXPECT_EQ (Actual->Header.Reserved, 0U);
+    EXPECT_EQ (Actual->Reserved, 0U);
     EXPECT_EQ (Actual->Reserved1, 0U);
-    EXPECT_EQ (Actual->Reserved2, 0U);
 
-    EXPECT_EQ (Actual->RecordLength, Expected->RecordLength);
+    EXPECT_EQ (Actual->Header.Length, Expected->Header.Length);
     EXPECT_EQ (Actual->BaseHpa, Expected->BaseHpa);
     EXPECT_EQ (Actual->WindowSize, Expected->WindowSize);
     EXPECT_EQ (
-      Actual->EncodedNumberOfInterleaveWays,
-      Expected->EncodedNumberOfInterleaveWays
+      Actual->EncodedInterleaveWays,
+      Expected->EncodedInterleaveWays
       );
     EXPECT_EQ (Actual->InterleaveArithmetic, Expected->InterleaveArithmetic);
     EXPECT_EQ (
-      Actual->HostBridgeInterleaveGranularity,
-      Expected->HostBridgeInterleaveGranularity
+      Actual->Granularity,
+      Expected->Granularity
       );
-    EXPECT_EQ (Actual->WindowRestrictions, Expected->WindowRestrictions);
+    EXPECT_EQ (Actual->Restrictions, Expected->Restrictions);
     EXPECT_EQ (Actual->QtgId, Expected->QtgId);
 
     for (UINT32 Index = 0; Index < ExpectedInterleaveTargetCount; Index++) {
-      EXPECT_EQ (Actual->InterleaveTargetList[Index], ExpectedInterleaveTargets[Index]);
+      EXPECT_EQ (Actual->TargetList[Index], ExpectedInterleaveTargets[Index]);
     }
   }
 
@@ -235,8 +228,8 @@ protected:
 
     // Setup common test data with proper initialization
     mAcpiTableInfo.TableGeneratorId   = CREATE_STD_ACPI_TABLE_GEN_ID (EStdAcpiTableIdCedt);
-    mAcpiTableInfo.AcpiTableSignature = EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE_SIGNATURE;
-    mAcpiTableInfo.AcpiTableRevision  = EFI_ACPI_6_4_CEDT_CXL_EARLY_DISCOVERY_TABLE_REVISION_01;
+    mAcpiTableInfo.AcpiTableSignature = CXL_EARLY_DISCOVERY_TABLE_SIGNATURE;
+    mAcpiTableInfo.AcpiTableRevision  = CXL_EARLY_DISCOVERY_TABLE_REVISION_01;
   }
 
   void
@@ -385,11 +378,9 @@ protected:
     },
   };
 
-  EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE mDefaultHbExpected[2] = {
+  CXL_HOST_BRIDGE_STRUCTURE mDefaultHbExpected[2] = {
     {
-      0,
-      0,
-      32,
+      { CEDT_TYPE_CHBS, 0, 32 },
       5,
       1,
       0,
@@ -397,9 +388,7 @@ protected:
       0x10000
     },
     {
-      0,
-      0,
-      32,
+      { CEDT_TYPE_CHBS, 0, 32 },
       2,
       0,
       0,
@@ -415,7 +404,7 @@ protected:
       2,
       0,
       1024,
-      EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
+      CXL_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
       7,
       {
         42, 71
@@ -427,7 +416,7 @@ protected:
       2,
       0,
       16384,
-      EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
+      CXL_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
       7,
       {
         71, 42
@@ -465,10 +454,10 @@ TEST_F (CedtGeneratorTest, ChbsOnlyTest) {
 
   EXPECT_EQ (mTableUnderTest->Length, 100U);
 
-  EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE  *Cedt =
-    (EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE *)mTableUnderTest;
-  EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE  *Chbs =
-    (EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE *)(&Cedt->CedtStructure[0]);
+  CXL_EARLY_DISCOVERY_TABLE  *Cedt =
+    (CXL_EARLY_DISCOVERY_TABLE *)mTableUnderTest;
+  CXL_HOST_BRIDGE_STRUCTURE  *Chbs =
+    (CXL_HOST_BRIDGE_STRUCTURE *)(&Cedt->CedtStructure[0]);
 
   ValidateChbs (&mDefaultHbExpected[0], &Chbs[0]);
   ValidateChbs (&mDefaultHbExpected[1], &Chbs[1]);
@@ -494,19 +483,17 @@ TEST_F (CedtGeneratorTest, CfmwsWithNoInterleavingTest) {
     );
 
   EXPECT_EQ (mTableUnderTest->Length, 108U);
-  EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE  *Cedt =
-    (EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE *)mTableUnderTest;
-  EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE  *Chbs =
-    (EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE *)(&Cedt->CedtStructure[0]);
+  CXL_EARLY_DISCOVERY_TABLE  *Cedt =
+    (CXL_EARLY_DISCOVERY_TABLE *)mTableUnderTest;
+  CXL_HOST_BRIDGE_STRUCTURE  *Chbs =
+    (CXL_HOST_BRIDGE_STRUCTURE *)(&Cedt->CedtStructure[0]);
 
-  EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Cfmws =
-    (EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)
-    (((EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE *)&Cedt->CedtStructure[0]) + 1);
+  CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Cfmws =
+    (CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)
+    (((CXL_HOST_BRIDGE_STRUCTURE *)&Cedt->CedtStructure[0]) + 1);
 
-  CONST EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  ExpectedCfmws = {
-    1,
-    0,
-    40,
+  CONST CXL_FIXED_MEMORY_WINDOW_STRUCTURE  ExpectedCfmws = {
+    { CEDT_TYPE_CFMWS, 0, 40 },
     0,
     0x40000000,
     0xA0000000,
@@ -514,7 +501,7 @@ TEST_F (CedtGeneratorTest, CfmwsWithNoInterleavingTest) {
     0,
     0,
     0,
-    EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
+    CXL_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
     7,
   };
 
@@ -539,23 +526,26 @@ TEST_F (CedtGeneratorTest, CfmwsWith2WayInterleavingTest) {
     );
 
   EXPECT_EQ (mTableUnderTest->Length, 188U);
-  EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE  *Cedt =
-    (EFI_ACPI_6_4_CXL_EARLY_DISCOVERY_TABLE *)mTableUnderTest;
-  EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE  *Chbs =
-    (EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE *)(&Cedt->CedtStructure[0]);
+  CXL_EARLY_DISCOVERY_TABLE  *Cedt =
+    (CXL_EARLY_DISCOVERY_TABLE *)mTableUnderTest;
+  CXL_HOST_BRIDGE_STRUCTURE  *Chbs =
+    (CXL_HOST_BRIDGE_STRUCTURE *)(&Cedt->CedtStructure[0]);
 
-  EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Cfmws0 =
-    (EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)
-    (((EFI_ACPI_6_4_CEDT_CXL_HOST_BRIDGE_STRUCTURE *)&Cedt->CedtStructure[0]) + 2);
+  CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Cfmws0 =
+    (CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)
+    (((CXL_HOST_BRIDGE_STRUCTURE *)&Cedt->CedtStructure[0]) + 2);
 
-  EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Cfmws1 =
-    (EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)
-    (((UINT8 *)(Cfmws0 + 1)) + 2 * sizeof (UINT32));
+  // TargetList is a fixed UINT32[16] (not flexible), so pointer arithmetic
+  // scaled by sizeof(CXL_FIXED_MEMORY_WINDOW_STRUCTURE) would overshoot.
+  // Advance by the record's actual on-wire length instead (fixed portion up
+  // to TargetList, plus the 2 interleave targets Cfmws0 actually has).
+  CXL_FIXED_MEMORY_WINDOW_STRUCTURE  *Cfmws1 =
+    (CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)
+    (((UINT8 *)Cfmws0) + OFFSET_OF (CXL_FIXED_MEMORY_WINDOW_STRUCTURE, TargetList) +
+     2 * sizeof (UINT32));
 
-  EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  Cfmws0Expected = {
-    1,
-    0,
-    44,
+  CXL_FIXED_MEMORY_WINDOW_STRUCTURE  Cfmws0Expected = {
+    { CEDT_TYPE_CFMWS, 0, 44 },
     0,
     0x40000000,
     0xA0000000,
@@ -563,14 +553,12 @@ TEST_F (CedtGeneratorTest, CfmwsWith2WayInterleavingTest) {
     0,
     0,
     2,
-    EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
+    CXL_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
     7,
   };
 
-  EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE  Cfmws1Expected = {
-    1,
-    0,
-    44,
+  CXL_FIXED_MEMORY_WINDOW_STRUCTURE  Cfmws1Expected = {
+    { CEDT_TYPE_CFMWS, 0, 44 },
     0,
     0xF0000000,
     0xC0000000,
@@ -578,7 +566,7 @@ TEST_F (CedtGeneratorTest, CfmwsWith2WayInterleavingTest) {
     0,
     0,
     6,
-    EFI_ACPI_6_4_CEDT_CXL_FIXED_MEMORY_WINDOW_STRUCTURE_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
+    CXL_WINDOW_RESTRICTIONS_HOST_ONLY_COHERENT,
     7,
   };
 
