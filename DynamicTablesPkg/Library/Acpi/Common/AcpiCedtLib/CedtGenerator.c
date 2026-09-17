@@ -186,10 +186,16 @@ AddCxlFixedMemoryWindowList (
   ASSERT (*WritePointer != NULL);
 
   for (Index = 0; Index < WindowCount; Index++) {
-    Cfmws                = (CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)*WritePointer;
-    Cfmws->Header.Type   = CEDT_TYPE_CFMWS;
+    Cfmws              = (CXL_FIXED_MEMORY_WINDOW_STRUCTURE *)*WritePointer;
+    Cfmws->Header.Type = CEDT_TYPE_CFMWS;
+
+    // CXL_FIXED_MEMORY_WINDOW_STRUCTURE.TargetList is a fixed UINT32[16], not
+    // a flexible array member, so sizeof() always includes all 16 slots.
+    // The on-wire record only holds NumberOfInterleaveWays target IDs, so use
+    // the offset of TargetList (the fixed portion) rather than sizeof() here,
+    // or this overstates the record length by up to (16 - ways) * 4 bytes.
     Cfmws->Header.Length =
-      sizeof (CXL_FIXED_MEMORY_WINDOW_STRUCTURE) +
+      OFFSET_OF (CXL_FIXED_MEMORY_WINDOW_STRUCTURE, TargetList) +
       (sizeof (UINT32) * WindowList[Index].NumberOfInterleaveWays);
 
     Cfmws->BaseHpa = WindowList[Index].BaseHostPhysicalAddress;
@@ -486,7 +492,7 @@ BuildCedtTable (
   }
 
   TableSize += (TotalInterleaveTargets * sizeof (UINT32)) +
-               (WindowCount * sizeof (CXL_FIXED_MEMORY_WINDOW_STRUCTURE));
+               (WindowCount * OFFSET_OF (CXL_FIXED_MEMORY_WINDOW_STRUCTURE, TargetList));
 
   // Add CSDS size
   if (AcpiTableInfo->AcpiTableRevision >= CXL_EARLY_DISCOVERY_TABLE_REVISION_02) {
