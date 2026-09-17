@@ -23,9 +23,6 @@ extern "C" {
 #define LOADED_IMAGE_TEST_GST_TABLES_MAX    5
 #define LOADED_IMAGE_TEST_DEBUG_TABLES_MAX  5
 
-// gST is not provided by a stub lib -- ImageInfoLib accesses it directly.
-EFI_SYSTEM_TABLE  *gST;
-
 using namespace testing;
 
 //////////////////////////////////////////////////////////////////////////////

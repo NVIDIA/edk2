@@ -12,6 +12,7 @@
 #include <Uefi.h>
 
 UINTN
+EFIAPI
 PeCoffGetSizeOfHeaders (
   VOID  *ImageAddress
   )
@@ -20,6 +21,7 @@ PeCoffGetSizeOfHeaders (
 }
 
 CHAR8 *
+EFIAPI
 PeCoffLoaderGetPdbPointer (
   VOID  *Pe32Data
   )
