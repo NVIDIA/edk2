@@ -18,6 +18,16 @@
 
 !include UnitTestFrameworkPkg/UnitTestFrameworkPkgHost.dsc.inc
 
+[PcdsPatchableInModule.common]
+  # PcdFvBaseAddress is declared FixedAtBuild|PatchableInModule in
+  # ArmPkg.dec. ImageInfoFvLibGoogleTest deliberately resolves it as
+  # PatchableInModule here so it can inject a test-controlled value via
+  # PatchPcdSet64(), matching the SecurityPkg/DxeImageVerificationLibGoogleTest
+  # precedent for testing a PatchableInModule PCD -- this section just
+  # gives this DSC's build a PatchableInModule resolution and a default
+  # value for it, same as SecurityPkgHostTest.dsc does.
+  gArmTokenSpaceGuid.PcdFvBaseAddress|0
+
 [LibraryClasses]
 
 [Components]
@@ -31,5 +41,5 @@
     <LibraryClasses>
       ImageInfoLib|ArmPkg/Library/ImageInfoFvLib/ImageInfoFvLib.inf
       PeCoffGetEntryPointLib|ArmPkg/Library/ImageInfoLib/GoogleTest/PeCoffGetEntryPointStubLib.inf
-      PcdLib|ArmPkg/Library/ImageInfoFvLib/GoogleTest/PcdStubLib.inf
+      PcdLib|MdePkg/Library/BasePcdLibNull/BasePcdLibNull.inf
   }

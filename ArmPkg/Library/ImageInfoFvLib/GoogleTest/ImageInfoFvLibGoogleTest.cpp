@@ -1,9 +1,23 @@
 /** @file
   Unit tests for ImageInfoFvLib.
 
-  The fixture builds a synthesised firmware-volume buffer in malloc'd
-  memory, points the PcdStubLib at it, and exercises GetImageName()
-  against every documented scenario in the Phase 1b plan.
+  Exercises GetImageName(): locating a PE32 or TE image by address in
+  a synthesised firmware volume (single file, multiple files, TE
+  virtual-base adjustment), the cases it must reject (invalid FV
+  signature, empty FV, address outside any section, non-PE32/TE
+  sections, FFS_ATTRIB_LARGE_FILE files, truncated/malformed TE
+  headers), FFS file-state handling (erase polarity, in-progress
+  updates), and the output-argument NULL-handling matrix.
+
+  Each test fixture builds its own synthesised firmware-volume buffer
+  in malloc'd memory and points PcdFvBaseAddress at it with
+  PatchPcdSet64(). PcdFvBaseAddress is declared
+  FixedAtBuild|PatchableInModule in ArmPkg.dec; this fixture (and
+  ArmPkgHostTest.dsc's [PcdsPatchableInModule] section) deliberately
+  use the PatchableInModule access method so a test-controlled value
+  can be injected at runtime. See also
+  SecurityPkg/Library/DxeImageVerificationLib/GoogleTest for the same
+  pattern applied to a different PatchableInModule PCD.
 
   Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
@@ -18,14 +32,10 @@ extern "C" {
   #include <Uefi.h>
   #include <Library/BaseLib.h>
   #include <Library/ImageInfoLib.h>
+  #include <Library/PcdLib.h>
   #include <IndustryStandard/PeImage.h>
   #include <Pi/PiFirmwareFile.h>
   #include <Pi/PiFirmwareVolume.h>
-
-  VOID
-  PcdStubSetFvBaseAddress (
-    UINT64  Address
-    );
 }
 
 using namespace testing;
@@ -59,19 +69,18 @@ protected:
     ASSERT_NE (FvBuffer, nullptr);
     memset (FvBuffer, 0, FV_BUFFER_SIZE);
     FvSize = 0;
-    PcdStubSetFvBaseAddress ((UINT64)(UINTN)FvBuffer);
+    PatchPcdSet64 (PcdFvBaseAddress, (UINT64)(UINTN)FvBuffer);
   }
 
   void
   TearDown (
     ) override
   {
+    PatchPcdSet64 (PcdFvBaseAddress, 0);
     if (FvBuffer != nullptr) {
       free (FvBuffer);
       FvBuffer = nullptr;
     }
-
-    PcdStubSetFvBaseAddress (0);
   }
 
   /**
@@ -482,7 +491,7 @@ TEST_F (ImageInfoFvLibTest, LargeFileAttribute_Skipped) {
 }
 
 //////////////////////////////////////////////////////////////////////////////
-// Output-arg NULL handling matrix — mirrors Phase 1a
+// Output-arg NULL handling matrix
 //
 
 TEST_F (ImageInfoFvLibTest, NullOutputs_NotFound_NoCrash) {
@@ -571,23 +580,15 @@ TEST_F (ImageInfoFvLibTest, BothOutputsNull_Found) {
 }
 
 //////////////////////////////////////////////////////////////////////////////
-// Patchset 2 — additional review-driven coverage
+// TE header validation and FFS file-state handling
 //
-// Each new TEST_F below targets one of the F2..F4 fixes documented in
-// the Phase 1b patchset-2 plan:
-//   - F2 TE size guard:    Te_TruncatedHeader_ReturnsNull
-//                          Te_BadSignature_ReturnsNull
-//   - F3 StrippedSize:     Te_StrippedSizeTooSmall_ReturnsNull
-//   - F4 erase polarity:   ErasePolarityOne_DataValid_Resolves
-//                          MarkedForUpdate_Resolves
-//
-// F1a (FvBase > MAX_UINTN cap) and F1b (FvLength > MAX_UINTN cap) are
-// only reachable on AArch32 builds, which edk2-nvidia does not target.
-// No host tests.
+// GetImageName()'s FvBase > MAX_UINTN and FvLength > MAX_UINTN guards
+// are only reachable on a 32-bit UINTN (AArch32/IA32) build, so they
+// have no host-based tests here (this suite builds for X64).
 //
 
 //
-// F2: TE section whose payload is smaller than EFI_TE_IMAGE_HEADER.
+// TE section whose payload is smaller than EFI_TE_IMAGE_HEADER.
 //
 TEST_F (ImageInfoFvLibTest, Te_TruncatedHeader_ReturnsNull) {
   UINT8  SectionBuf[64];
@@ -624,8 +625,8 @@ TEST_F (ImageInfoFvLibTest, Te_TruncatedHeader_ReturnsNull) {
 }
 
 //
-// F2: TE section with valid size but wrong signature.  The library
-// must refuse to treat it as a TE image.
+// TE section with valid size but wrong signature.  The library must
+// refuse to treat it as a TE image.
 //
 TEST_F (ImageInfoFvLibTest, Te_BadSignature_ReturnsNull) {
   UINT8                SectionBuf[256];
@@ -665,7 +666,7 @@ TEST_F (ImageInfoFvLibTest, Te_BadSignature_ReturnsNull) {
 }
 
 //
-// F3: TE section whose StrippedSize is smaller than the TE header.
+// TE section whose StrippedSize is smaller than the TE header.
 // Without the lower-bound guard the subtraction in the library would
 // wrap UINTN and produce a near-MAX_UINTN virtual base.
 //
@@ -707,10 +708,10 @@ TEST_F (ImageInfoFvLibTest, Te_StrippedSizeTooSmall_ReturnsNull) {
 }
 
 //
-// F4 (a): FV with erase polarity = 1.  A polarity-1 FV stores a
-// DATA_VALID file as raw State = ~(HEADER_CONSTRUCTION | HEADER_VALID
-// | DATA_VALID) = ~0x07 = 0xF8.  Without the polarity-aware check in
-// the library, this file would be skipped on every real platform.
+// FV with erase polarity = 1.  A polarity-1 FV stores a DATA_VALID
+// file as raw State = ~(HEADER_CONSTRUCTION | HEADER_VALID |
+// DATA_VALID) = ~0x07 = 0xF8.  Without the polarity-aware check in the
+// library, this file would be skipped on every real platform.
 //
 TEST_F (ImageInfoFvLibTest, ErasePolarityOne_DataValid_Resolves) {
   UINT8                       SectionBuf[256];
@@ -761,9 +762,9 @@ TEST_F (ImageInfoFvLibTest, ErasePolarityOne_DataValid_Resolves) {
 }
 
 //
-// F4 (b): an in-progress update is still a live image — the walker
-// must resolve a file whose state highest-bit is MARKED_FOR_UPDATE
-// (0x08).  Using polarity 0, that means raw State has bits
+// An in-progress update is still a live image — the walker must
+// resolve a file whose state highest-bit is MARKED_FOR_UPDATE (0x08).
+// Using polarity 0, that means raw State has bits
 // 0x01|0x02|0x04|0x08 set = 0x0F.
 //
 TEST_F (ImageInfoFvLibTest, MarkedForUpdate_Resolves) {
